@@ -28,16 +28,19 @@ Milestone 3 work log for the final submission. Numbers come from `results/`; rer
   error of the fold-to-fold spread, which mostly reflects how hard each block of days is, so it would have dropped a
   feature that made CV error worse. Now a feature is dropped only if mean CV MAE on the same folds is no higher.
   Corrected on training-day CV only, before any test day was scored.
-- **Main finding.** About two-thirds of the gain comes from the 15:59:00 snapshot, whose 60-second window ends at the
-  closing cross. Outside it the gain is small and its interval touches zero. A dedicated final-minute model is future
-  work; building it now would be designed on test results.
-- **Platform note.** XGBoost and LightGBM row and column sampling uses the platform's random number library, so exact
-  digits differ slightly between Windows and Linux. Baselines, linear and polynomial models match exactly.
+- **Main finding.** The 15:59:00 snapshot, whose 60-second window ends at the closing cross, gives 51% of the gain on
+  70/30 and 67% on 80/20. Outside it the gain is small: its interval is just above zero on 70/30 and touches zero on
+  80/20. A dedicated final-minute model is future work; building it now would be designed on test results.
+- **Tuning result reported as it is.** Against the untuned Milestone 2 model the tuned model is better on 80/20 and
+  slightly worse on 70/30; both bootstrap intervals include zero. The model was not swapped after seeing the test.
+- **Platform note.** XGBoost and LightGBM row and column sampling depends on the library version and operating system,
+  so exact digits differ slightly between machines (untuned XGBoost: 4.9666 / 4.7346 here against 4.9589 / 4.7310 as
+  submitted in Milestone 2). Baselines, linear and polynomial models match exactly.
 
 ## Before the viva
 
-- [ ] Run `python run_pipeline.py --stage all-from-preprocessed` on the laptop, then `--stage report`
-- [ ] `pytest -q` passes
+- [x] Run `python run_pipeline.py --stage all-from-preprocessed` on the laptop, then `--stage report`
+- [x] `pytest -q` passes (11 tests)
 - [ ] Open the dashboard once offline; record the backup video (`docs/demo_script.md`)
 - [ ] Export the report and slides to PDF from Word and PowerPoint
 - [ ] Read the viva guide twice; three timed rehearsals of the slides
