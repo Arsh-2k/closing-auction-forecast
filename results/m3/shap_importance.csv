@@ -1,0 +1,10 @@
+feature,mean_abs_shap,group,share %
+liquidity_imbalance,0.2873442,A: Order book,25.495062
+ref_price_dev,0.18747815,A: Order book,16.63429
+spread,0.17363735,A: Order book,15.406243
+seconds_in_bucket,0.12378123,C: Market,10.982682
+imbalance_ratio,0.116419874,A: Order book,10.329535
+return_60s,0.067341074,A: Order book,5.9749417
+near_price_dev,0.060339134,B: Auction,5.3536835
+rel_return_60s,0.057275854,C: Market,5.0818896
+far_price_dev,0.053441472,B: Auction,4.741678

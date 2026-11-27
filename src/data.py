@@ -13,7 +13,7 @@ def load_preprocessed(path=PREPROCESSED_PATH):
 
 
 def select_stocks(raw):
-    """3 most liquid, the median and the least liquid stock, ranked by average matched_size (USD)."""
+    """Three most liquid, the median and the least liquid stock by average matched_size."""
     liquidity = raw.groupby('stock_id')['matched_size'].mean().sort_values(ascending=False)
     ranked = liquidity.index.tolist()
     tiers = {sid: 'High' for sid in ranked[:3]}
@@ -22,24 +22,26 @@ def select_stocks(raw):
     return tiers, liquidity
 
 
-def add_features(raw, stocks):
-    # market averages need every stock, so these are computed before filtering
+def add_market_features(raw):
     df = raw.sort_values(['stock_id', 'date_id', 'seconds_in_bucket']).reset_index(drop=True)
     df['imbalance_ratio'] = df['imbalance_size'] * df['imbalance_buy_sell_flag'] / (df['matched_size'] + 1)
-    wap_60s_ago = df.groupby(['stock_id', 'date_id'])['wap'].shift(6)
-    df['return_60s'] = (df['wap'] / wap_60s_ago - 1) * 1e4
+    wap_before = df.groupby(['stock_id', 'date_id'])['wap'].shift(6)
+    df['return_60s'] = (df['wap'] / wap_before - 1) * 1e4
 
-    market = df.groupby(['date_id', 'seconds_in_bucket'])[['imbalance_ratio', 'return_60s']].transform('mean')
-    df['rel_imbalance'] = df['imbalance_ratio'] - market['imbalance_ratio']
-    df['rel_return_60s'] = df['return_60s'] - market['return_60s']
+    same_time = df.groupby(['date_id', 'seconds_in_bucket'])
+    df['rel_imbalance'] = df['imbalance_ratio'] - same_time['imbalance_ratio'].transform('mean')
+    df['rel_return_60s'] = df['return_60s'] - same_time['return_60s'].transform('mean')
+    return df
 
-    d = df[df['stock_id'].isin(stocks)].copy()
-    d['liquidity_imbalance'] = (d['bid_size'] - d['ask_size']) / (d['bid_size'] + d['ask_size'] + 1)
-    d['spread'] = (d['ask_price'] - d['bid_price']) / d['wap'] * 1e4
-    d['ref_price_dev'] = (d['wap'] - d['reference_price']) / d['reference_price'] * 1e4
-    d['near_price_dev'] = (d['near_price'] - d['reference_price']) / d['reference_price'] * 1e4
-    d['far_price_dev'] = (d['far_price'] - d['reference_price']) / d['reference_price'] * 1e4
-    return d
+
+def add_stock_features(df):
+    df = df.copy()
+    df['liquidity_imbalance'] = (df['bid_size'] - df['ask_size']) / (df['bid_size'] + df['ask_size'] + 1)
+    df['spread'] = (df['ask_price'] - df['bid_price']) / df['wap'] * 1e4
+    df['ref_price_dev'] = (df['wap'] - df['reference_price']) / df['reference_price'] * 1e4
+    df['near_price_dev'] = (df['near_price'] - df['reference_price']) / df['reference_price'] * 1e4
+    df['far_price_dev'] = (df['far_price'] - df['reference_price']) / df['reference_price'] * 1e4
+    return df
 
 
 def clean(df):
@@ -51,9 +53,11 @@ def clean(df):
 
 
 def build_dataset(raw, tiers):
-    df = clean(add_features(raw, list(tiers)))
+    market = add_market_features(raw)
+    chosen = market[market['stock_id'].isin(list(tiers))]
+    df = clean(add_stock_features(chosen))
     df['liquidity_tier'] = df['stock_id'].map(tiers)
-    return df
+    return df[SAVE_COLUMNS]
 
 
 def save_preprocessed(df, path=PREPROCESSED_PATH):

@@ -1,0 +1,16 @@
+,value
+rows,132275
+stocks,5
+days,481
+target_min,-133.63004
+target_max,246.10995
+target_q1,-3.5101175
+target_q3,3.5202503
+target_median,0.059604645
+target_std,8.32566175943216
+spread_median_High,0.8577851986174746
+spread_median_Mid,4.620124225581747
+spread_median_Low,25.771832972980008
+strongest_feature,liquidity_imbalance
+strongest_corr,-0.049415781488040156
+corr_imb_relimb,0.9885975609798798

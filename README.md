@@ -1,122 +1,124 @@
-# 60-Second Relative Price Forecasting for Market Makers
+# Closing Auction Forecast
 
-A proof of concept for CSET211 Statistical Machine Learning at Bennett University. The project predicts how much a NASDAQ stock will move **relative to the market** over the next 60 seconds of the closing auction, using Optiver's "Trading at the Close" data from Kaggle.
+**60-second relative price forecasting for market makers in the NASDAQ closing auction**
 
-![Project pipeline](docs/pipeline.png)
+Arshpreet Singh (S25CSEU0980), CSET211 Statistical Machine Learning, Bennett University
 
-## Problem
+In the last ten minutes of NASDAQ trading (15:50 to 16:00), a market maker quoting a stock wants to know whether it will
+beat or lag the market over the next minute. This project predicts that move, the stock's 60-second WAP return minus the
+index's, in basis points, from the closing-auction order book in Optiver's
+[Trading at the Close](https://www.kaggle.com/competitions/optiver-trading-at-the-close) data.
 
-Every trading day NASDAQ ends with a closing auction that runs from 15:50 to 16:00. Market makers keep quoting prices during it, so knowing which stocks are likely to beat or trail the market over the next minute helps them quote tighter, safer prices.
+Milestone 2 showed that only a non-linear model (XGBoost) beats a constant forecast. Milestone 3 rebuilds the pipeline
+from scratch and turns that proof of concept into a tested, explained, working model:
 
-The target, in basis points (1 bp = 0.01%):
+- XGBoost tuned with **expanding-window cross-validation on training days only**; LightGBM and per-tier models compared
+  under the same rules; every choice fixed before any test day is scored, and each split's test days scored once.
+- Results against the **median baseline** (the best constant under MAE) with a **day-level bootstrap** confidence interval.
+- **SHAP** explanations by feature, by feature group and by second of the auction.
+- A **Streamlit dashboard** that replays any test day and explains any single prediction.
+
+<!-- RESULTS START -->
+## Results
+
+Final model: **XGBoost pooled**, chosen by cross-validation on training days.
+
+| Model | MAE 70/30 | MAE 80/20 | vs median 70/30 | vs median 80/20 | Direction 70/30 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Median baseline | 5.0021 | 4.7783 | +0.00% | +0.00% | 51.4% |
+| Mean baseline | 5.0037 | 4.7798 | -0.03% | -0.03% | 48.5% |
+| Linear (M2) | 5.0191 | 4.7966 | -0.34% | -0.38% | 51.6% |
+| Polynomial deg 2 (M2) | 5.0271 | 4.8058 | -0.50% | -0.58% | 52.3% |
+| XGBoost untuned (M2) | 4.9666 | 4.7346 | +0.71% | +0.91% | 53.9% |
+| LightGBM tuned (M3) | 4.9716 | 4.7435 | +0.61% | +0.73% | 53.6% |
+| XGBoost tuned (M3) | 4.9710 | 4.7334 | +0.62% | +0.94% | 53.9% |
+
+Day-level bootstrap, gain of the final model over the median baseline: 95% CI 0.017 to 0.045 bps (70/30), 0.029 to 0.061 bps (80/20); the model wins on 65% and 74% of test days.
+
+![Model comparison](figures/m3/24_model_comparison.png)
+
+![SHAP importance](figures/m3/19_shap_bar.png)
+<!-- RESULTS END -->
+
+The Milestone 2 version of this repository is kept as the tag `m2-submitted`.
+
+## Setup
+
+Python 3.10.
 
 ```
-target = (stock WAP(t+60) / stock WAP(t) - index WAP(t+60) / index WAP(t)) x 10,000
+py -3.10 -m venv .venv
+.venv\Scripts\activate          (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
 ```
 
-For example, if the stock rises 12 bps and the index rises 5 bps, the target is +7 bps.
+Download `train.csv` from the [Kaggle competition](https://www.kaggle.com/competitions/optiver-trading-at-the-close/data)
+into `data/`. The data is not included in this repository because the competition rules restrict sharing it.
 
-## Data
+## Run
 
-- Source: Kaggle competition [Optiver - Trading at the Close](https://www.kaggle.com/competitions/optiver-trading-at-the-close/data), file `train.csv`: 5,237,980 rows, 17 columns, 200 stocks, 481 trading days, one snapshot every 10 seconds.
-- The raw file is not part of this repository. Download it and place it at `data/train.csv` (see [data/README.md](data/README.md)).
-- Five stocks are kept by liquidity (3 most liquid, the median and the least liquid), which gives 132,275 rows:
+```
+python run_pipeline.py --stage all                     from data/train.csv, about 60-90 minutes on a laptop
+python run_pipeline.py --stage all-from-preprocessed   if data/optiver_preprocessed.csv already exists
+pytest -q
+streamlit run app/streamlit_app.py
+```
 
-| Stock | Liquidity tier | Average matched size (USD) |
-|---|---|---|
-| 112 | High | 893,969,959 |
-| 45 | High | 799,247,595 |
-| 168 | High | 485,907,607 |
-| 89 | Mid | 17,024,329 |
-| 143 | Low | 653,206 |
+| Stage | What it does | Main outputs |
+| --- | --- | --- |
+| `data` | 3+1+1 stock selection, 10 features, cleaning | `data/optiver_preprocessed.csv` |
+| `m2` | Milestone 2 rebuild: 18 experiments, exploratory figures | `results/m2/`, `figures/m2/` |
+| `tune` | 40 XGBoost settings, expanding-window CV per split, feature check | `results/m3/tuning_log_*.csv`, `models/best_params.json` |
+| `lgbm` | LightGBM, 20 settings, same folds | `results/m3/tuning_log_lgbm_*.csv` |
+| `tiers` | pooled vs pooled+tier vs per-tier vs per-stock, CV | `results/m3/strategies_cv.csv` |
+| `final` | selection from CV, then one test scoring per split | `results/m3/final_predictions_*.csv`, `models/selection.json` |
+| `evaluate` | metrics, baselines, day bootstrap, error analysis | `results/m3/final_results.csv`, `figures/m3/10-18, 24` |
+| `explain` | SHAP values, importance, by-time, examples | `results/m3/shap_*.csv`, `figures/m3/19-23` |
+| `app-data` | small files for the dashboard | `app/data/` |
+| `report` | final report, slides and viva guide rebuilt from the results | `reports/out/` |
 
-## Features
+Exact XGBoost and LightGBM digits depend slightly on the operating system, because their row and column sampling uses
+the platform's random number library. Run `--stage report` after the pipeline so the documents quote your machine's
+numbers. No conclusion is expected to change.
 
-| Group | Features | What they capture |
-|---|---|---|
-| A. Order book | `imbalance_ratio`, `liquidity_imbalance`, `spread`, `ref_price_dev`, `return_60s` | Buying or selling pressure, trading cost and the stock's recent move |
-| B. Auction prices | `near_price_dev`, `far_price_dev` (0 before 300 s, when they are not yet published) | Where the auction would clear right now |
-| C. Market context | `rel_imbalance`, `rel_return_60s`, `seconds_in_bucket` | The stock compared with all stocks at the same second, and time into the auction |
+## Leakage controls
 
-Prices are in basis points and sizes are ratios, so stocks of very different size share one scale. Formulas are in the notebook (section 6).
-
-## Method
-
-- **Chronological splits** by trading day, no shuffling: 70/30 (train days 0-335, test 336-480) and 80/20 (train 0-383, test 384-480).
-- **No leakage:** clipping limits (1st and 99th percentile) come from the training days only; the test target is never changed; `return_60s` only looks back; market averages use the same second only.
-- **Models:** naive baseline (training mean), Linear Regression, Polynomial Regression (degree 2), XGBoost (300 trees, depth 4, learning rate 0.05, absolute-error loss).
-- **Ablation:** feature sets A, A + B and A + B + C. 3 models x 3 feature sets x 2 splits = 18 experiments.
-- **Metrics:** MAE in basis points and direction accuracy (share of correct up/down calls).
-
-## Results (Milestone 2)
-
-Test set, all ten features:
-
-| Model | MAE 70/30 | MAE 80/20 | vs baseline (70/30 / 80/20) | Direction 70/30 | Direction 80/20 |
-|---|---|---|---|---|---|
-| Naive baseline | 5.0037 | 4.7798 | - | 48.5% | 48.3% |
-| Linear Regression | 5.0191 | 4.7966 | 0.31% / 0.35% worse | 51.6% | 51.4% |
-| Polynomial (degree 2) | 5.0271 | 4.8058 | 0.47% / 0.54% worse | 52.3% | 52.1% |
-| **XGBoost** | **4.9589** | **4.7310** | **0.90% / 1.02% better** | **54.0%** | **53.7%** |
-
-![Improvement over the naive baseline](figures/06_model_comparison.png)
-
-Per stock, XGBoost has lower error than the baseline on all five stocks on both splits, by 0.34% to 1.41%:
-
-![Per-stock improvement](figures/07_per_stock.png)
-
-Main findings:
-
-- Only XGBoost beats the baseline. With all features both regression models are slightly worse, so the useful signal is most likely non-linear.
-- Market context is the most useful feature group: for XGBoost it lowers MAE by 0.046 and 0.043 bps, which fits a target that is defined relative to the market.
-- The edge is small, as expected at a 60-second horizon where price moves are mostly noise (no feature has a correlation above 0.05 with the target).
-
-All 20 result rows are in `results/experiments.csv` and the per-stock test in `results/per_stock.csv`. Every graph in the [notebook](notebooks/milestone2_analysis.ipynb) has a short explanation of what it shows and what we learn from it.
+| Risk | Control |
+| --- | --- |
+| Tuning on test days | Search functions receive only `training_days(df, split)`; every fold is asserted to stay inside them |
+| Validation before training | Whole-day expanding window; `max(train day) < min(validation day)` asserted |
+| Statistics from validation rows | Clip limits fitted on each fold's training part only |
+| Choosing by test score | Family, features and strategy chosen from CV and printed before scoring |
+| Scoring test repeatedly | `score_test_once()` raises on a second call for the same split |
 
 ## Repository structure
 
 ```
-closing-auction-forecast/
-├── data/                  train.csv goes here (not committed); the preprocessed CSV is written here
-├── docs/                  pipeline diagram
-├── figures/               graphs saved by the notebook
-├── notebooks/
-│   └── milestone2_analysis.ipynb   dataset, EDA, 18 experiments and explanations
-├── results/               experiments.csv, per_stock.csv
-├── src/
-│   ├── config.py          paths, feature groups, split sizes, XGBoost settings
-│   ├── data.py            loading, stock selection, features, cleaning
-│   └── models.py          splits, models, experiments, per-stock test
-├── run_pipeline.py        runs the whole pipeline without Jupyter
-└── requirements.txt
+src/
+  config.py         paths, features, splits, settings
+  data.py           loading, stock selection, features, cleaning
+  splits.py         chronological splits and clipping
+  metrics.py        MAE, RMSE, direction accuracy
+  baseline_m2.py    Milestone 2 models and experiments
+  eda.py            exploratory figures
+  cv.py             expanding-window folds on training days
+  tuning.py         XGBoost search and feature check
+  lgbm.py           LightGBM search
+  tiers.py          pooled vs per-tier vs per-stock
+  final.py          CV-based selection and single test scoring
+  evaluate.py       results, bootstrap, error analysis, figures
+  explain.py        SHAP
+app/                Streamlit dashboard
+notebooks/          milestone3_final.ipynb, step-by-step walkthrough
+reports/            report, slide and viva-guide generators (output in reports/out/)
+tests/              pytest checks for splits, folds, clipping, reproducibility, SHAP
+results/, figures/  every table and figure quoted in the report
 ```
 
-## How to run
+## References
 
-Python 3.10 or newer.
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows; on macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-1. Put `train.csv` in the `data/` folder.
-2. Open `notebooks/milestone2_analysis.ipynb` and run all cells. It writes `data/optiver_preprocessed.csv`, the graphs in `figures/` and the tables in `results/`.
-3. Or, for the numbers only: `python run_pipeline.py`
-
-The random seed is fixed (`random_state=42`), so a rerun with the same library versions gives the same results.
-
-## Project status
-
-| Milestone | Content | Status |
-|---|---|---|
-| 1 | Problem, existing solutions, objectives, dataset | Done |
-| 2 | Data collection, preprocessing, EDA, model selection and justification | Done |
-| 3 | Tuning with time-based cross-validation, SHAP explanations, per-tier models, dashboard prototype, final report | Planned |
-
-## Author
-
-Arshpreet Singh (S25CSEU0980), B.Tech Computer Science Engineering, Bennett University.
-
-Data: Optiver, "Optiver - Trading at the Close", Kaggle competition, 2023.
+- Optiver, *Trading at the Close*, Kaggle competition, 2023.
+- M. Hettich et al., *Predicting the Closing Cross Auction Results at the NASDAQ Stock Exchange*, ESANN 2024.
+- V. Bogousslavsky and D. Muravyev, *Who trades at the close?*, Journal of Financial Markets, 2023.
+- T. Chen and C. Guestrin, *XGBoost: A scalable tree boosting system*, KDD 2016.
+- S. M. Lundberg and S.-I. Lee, *A unified approach to interpreting model predictions*, NeurIPS 2017.

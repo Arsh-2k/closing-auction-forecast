@@ -1,12 +1,21 @@
-# Data (download from Kaggle, see data/README.md)
+# Data (download from Kaggle; see README)
 data/*.csv
 data/*.zip
+app/data/
+
+# Trained models (rebuilt by the pipeline), except the chosen settings
+models/*.json
+models/*.txt
+!models/best_params.json
+!models/best_params_lgbm.json
+!models/selection.json
 
 # Python
-__pycache__/
-*.pyc
 .venv/
 venv/
+__pycache__/
+*.pyc
+.pytest_cache/
 .ipynb_checkpoints/
 
 # Editors and OS
@@ -15,3 +24,7 @@ venv/
 .DS_Store
 Thumbs.db
 ~$*
+
+# Row-level predictions contain the Kaggle target; rebuilt by the pipeline
+results/m2/predictions_*.csv
+results/m3/final_predictions_*.csv

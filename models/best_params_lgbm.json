@@ -1,0 +1,53 @@
+{
+  "70/30": {
+    "params": {
+      "num_leaves": 31,
+      "learning_rate": 0.02,
+      "min_child_samples": 100,
+      "colsample_bytree": 1.0,
+      "subsample": 0.7,
+      "reg_lambda": 1.0
+    },
+    "n_estimators": 182,
+    "features": [
+      "imbalance_ratio",
+      "liquidity_imbalance",
+      "spread",
+      "ref_price_dev",
+      "return_60s",
+      "near_price_dev",
+      "far_price_dev",
+      "rel_return_60s",
+      "seconds_in_bucket"
+    ],
+    "cv_mae": 5.446049702270736,
+    "cv_std": 0.272266156699313,
+    "config": 14
+  },
+  "80/20": {
+    "params": {
+      "num_leaves": 15,
+      "learning_rate": 0.02,
+      "min_child_samples": 50,
+      "colsample_bytree": 0.6,
+      "subsample": 0.7,
+      "reg_lambda": 1.0
+    },
+    "n_estimators": 447,
+    "features": [
+      "imbalance_ratio",
+      "liquidity_imbalance",
+      "spread",
+      "ref_price_dev",
+      "return_60s",
+      "near_price_dev",
+      "far_price_dev",
+      "rel_imbalance",
+      "rel_return_60s",
+      "seconds_in_bucket"
+    ],
+    "cv_mae": 5.406729553300321,
+    "cv_std": 0.3264664510490495,
+    "config": 17
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "explained_model": "XGBoost pooled",
+  "selected_model": "XGBoost pooled",
+  "additivity_gap_70_30": 3.814697265625e-06,
+  "examples": {
+    "strong correct call": 29424,
+    "largest error": 25299,
+    "typical row": 25680
+  },
+  "group_share": {
+    "A: Order book": 73.84007263183594,
+    "B: Auction": 10.095361709594727,
+    "C: Market": 16.064571380615234
+  },
+  "additivity_gap_80_20": 6.67572021484375e-06
+}
